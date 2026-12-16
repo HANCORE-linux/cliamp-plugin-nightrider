@@ -109,21 +109,35 @@ impl ResolvedPalette {
 
         let c_fg = parsed_fg.or(parsed_bright).unwrap_or((180, 180, 180));
         let c_bg = parsed_bg.unwrap_or((18, 18, 18));
-        let c_dim = mix_rgb(c_fg, c_bg, 0.45);
-        let c_accent = parsed_accent.or(parsed_green).unwrap_or(c_fg);
-        let c_yellow = parsed_yellow.or(parsed_accent).unwrap_or(c_fg);
-        let c_red = parsed_red.or(parsed_accent).unwrap_or(c_yellow);
-        let c_hot_mid = mix_rgb(c_yellow, c_red, 0.55);
-        let c_spark = parsed_bright.unwrap_or_else(|| mix_rgb(c_red, (255, 255, 255), 0.35));
+        let c_accent = parsed_accent
+            .or(parsed_green)
+            .or(parsed_yellow)
+            .or(parsed_red)
+            .unwrap_or(c_fg);
+        let c_bright = parsed_bright.unwrap_or_else(|| mix_rgb(c_accent, (255, 255, 255), 0.55));
+        let c_secondary = parsed_green
+            .filter(|&g| color_distance(g, c_accent) > 35)
+            .unwrap_or(c_fg);
+
+        // Anchor the entire Nightrider gradient on the active theme's signature Accent color
+        // so switching themes (e.g. Osaka Jade -> Tokyo Night -> Dracula -> Matte Black)
+        // transforms the whole visualizer unmistakably on both dark and light themes.
+        let c1 = mix_rgb(c_accent, c_bg, 0.72); // deep outer ember tinted by theme accent
+        let c2 = mix_rgb(c_accent, c_bg, 0.44); // muted outer wing
+        let c3 = mix_rgb(c_accent, c_secondary, 0.30); // rich outer-mid transition
+        let c4 = c_accent; // pure signature theme accent
+        let c5 = mix_rgb(c_accent, c_bright, 0.30); // luminous inner body
+        let c6 = mix_rgb(c_accent, c_bright, 0.62); // hot center spine & scanner core
+        let c7 = c_bright; // high-contrast beat/peak spark
 
         self.stops = [
-            rgb_sgr(c_dim),
-            rgb_sgr(c_fg),
-            rgb_sgr(c_accent),
-            rgb_sgr(c_yellow),
-            rgb_sgr(c_hot_mid),
-            rgb_sgr(c_red),
-            rgb_sgr(c_spark),
+            rgb_sgr(c1),
+            rgb_sgr(c2),
+            rgb_sgr(c3),
+            rgb_sgr(c4),
+            rgb_sgr(c5),
+            rgb_sgr(c6),
+            rgb_sgr(c7),
         ];
     }
 
@@ -171,6 +185,13 @@ fn mix_rgb(a: (u8, u8, u8), b: (u8, u8, u8), t: f32) -> (u8, u8, u8) {
         (a.1 as f32 * inv + b.1 as f32 * t).round().clamp(0.0, 255.0) as u8,
         (a.2 as f32 * inv + b.2 as f32 * t).round().clamp(0.0, 255.0) as u8,
     )
+}
+
+fn color_distance(a: (u8, u8, u8), b: (u8, u8, u8)) -> u32 {
+    let dr = a.0.abs_diff(b.0) as u32;
+    let dg = a.1.abs_diff(b.1) as u32;
+    let db = a.2.abs_diff(b.2) as u32;
+    dr + dg + db
 }
 
 fn rgb_sgr((r, g, b): (u8, u8, u8)) -> String {

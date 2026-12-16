@@ -247,7 +247,7 @@ impl Engine {
         }
         match self.last_theme_poll_ms {
             None => true,
-            Some(prev) => now_ms < prev || now_ms - prev >= 300,
+            Some(prev) => now_ms < prev || now_ms - prev >= 100,
         }
     }
 
