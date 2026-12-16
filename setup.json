@@ -2,9 +2,9 @@
   "intro": "Configure the Nightrider K.I.T.T. spectrum visualizer and its idle scanner.",
   "fields": {
     "palette": {
-      "default": "kitt",
-      "choices": ["kitt", "ember", "theme", "cyber"],
-      "help": "kitt: authentic crimson LEDs. ember: warm charcoal-amber-red. theme: 16-color terminal theme. cyber: cool electric cyan."
+      "default": "theme",
+      "choices": ["theme", "kitt", "ember", "cyber"],
+      "help": "theme: follows active cliamp and terminal themes live. kitt: crimson LEDs. ember: charcoal-amber-red. cyber: electric cyan."
     },
     "style": {
       "default": "needle",

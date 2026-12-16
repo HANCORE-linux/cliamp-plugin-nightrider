@@ -108,24 +108,78 @@ fn all_palettes_styles_and_reactivities_render_cleanly() {
 #[test]
 fn config_parsing_defaults_and_overrides() {
     let def = Config::from_value(&json!({}));
-    assert_eq!(def.palette, PaletteKind::Kitt);
+    assert_eq!(def.palette, PaletteKind::Theme);
     assert_eq!(def.style, BarStyle::Needle);
     assert_eq!(def.reactivity, Reactivity::Balanced);
     assert!(def.idle);
     assert!(def.peaks);
 
     let custom = Config::from_value(&json!({
-        "palette": "theme",
+        "palette": "kitt",
         "style": "bars",
         "reactivity": "punchy",
         "idle": "off",
         "speed": "slow",
         "peaks": "off"
     }));
-    assert_eq!(custom.palette, PaletteKind::Theme);
+    assert_eq!(custom.palette, PaletteKind::Kitt);
     assert_eq!(custom.style, BarStyle::Bars);
     assert_eq!(custom.reactivity, Reactivity::Punchy);
     assert!(!custom.idle);
     assert!(!custom.peaks);
     assert!(custom.sweep_secs > 1.5);
+}
+
+#[test]
+fn live_cliamp_theme_switches_colors_and_falls_back_to_ansi() {
+    let mut engine = Engine::new(Config::default());
+    let f = make_frame(11, 80, 0.85);
+
+    // 1. Default terminal theme (empty hex strings) -> uses 16-color ANSI SGR.
+    engine.update_theme(
+        &json!({
+            "Name": "Default - Terminal colors",
+            "BG": "", "Accent": "", "BrightFG": "", "FG": "",
+            "Green": "", "Yellow": "", "Red": ""
+        }),
+        0,
+    );
+    let default_out = String::from_utf8(engine.render(&f, 16)).unwrap();
+    assert!(!default_out.contains("\x1b[38;2;"));
+
+    // 2. Switch live to Tokyo Night -> emits TrueColor SGR from Tokyo Night hex colors.
+    engine.update_theme(
+        &json!({
+            "Name": "Tokyo Night",
+            "BG": "#1a1b26",
+            "Accent": "#7aa2f7",
+            "BrightFG": "#cfc9c2",
+            "FG": "#848cb8",
+            "Green": "#9ece6a",
+            "Yellow": "#e0af68",
+            "Red": "#f7768e"
+        }),
+        400,
+    );
+    let tokyo_out = String::from_utf8(engine.render(&f, 416)).unwrap();
+    assert!(tokyo_out.contains("\x1b[38;2;"));
+    assert_ne!(default_out, tokyo_out);
+
+    // 3. Switch live to Catppuccin Latte (light theme) -> colors change again.
+    engine.update_theme(
+        &json!({
+            "Name": "Catppuccin Latte",
+            "BG": "#eff1f5",
+            "Accent": "#1a5cc8",
+            "BrightFG": "#4c4f69",
+            "FG": "#686b80",
+            "Green": "#287a16",
+            "Yellow": "#956400",
+            "Red": "#d20f39"
+        }),
+        800,
+    );
+    let latte_out = String::from_utf8(engine.render(&f, 816)).unwrap();
+    assert!(latte_out.contains("\x1b[38;2;"));
+    assert_ne!(tokyo_out, latte_out);
 }

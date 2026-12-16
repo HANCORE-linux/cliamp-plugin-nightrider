@@ -1,6 +1,6 @@
-use crate::config::{BarStyle, Config};
-use crate::palette::{RESET, heat_to_color, sgr};
-use cliamp_plugin::Frame;
+use crate::config::{BarStyle, Config, PaletteKind};
+use crate::palette::{RESET, ResolvedPalette, heat_to_color};
+use cliamp_plugin::{Frame, Value};
 use std::f32::consts::PI;
 
 const SILENCE_THRESH: f32 = 0.018;
@@ -34,6 +34,8 @@ impl Default for Cell {
 
 pub struct Engine {
     config: Config,
+    palette: ResolvedPalette,
+    last_theme_poll_ms: Option<u64>,
     last_ms: Option<u64>,
     silent_secs: f32,
     idle_mix: f32,
@@ -55,6 +57,8 @@ impl Engine {
     pub fn new(config: Config) -> Self {
         Self {
             config,
+            palette: ResolvedPalette::from_kind(config.palette),
+            last_theme_poll_ms: None,
             last_ms: None,
             silent_secs: 0.0,
             idle_mix: 0.0,
@@ -237,6 +241,23 @@ impl Engine {
         self.encode_sgr(rows, cols)
     }
 
+    pub fn wants_theme_poll(&self, now_ms: u64) -> bool {
+        if self.config.palette != PaletteKind::Theme {
+            return false;
+        }
+        match self.last_theme_poll_ms {
+            None => true,
+            Some(prev) => now_ms < prev || now_ms - prev >= 300,
+        }
+    }
+
+    pub fn update_theme(&mut self, theme: &Value, now_ms: u64) {
+        self.last_theme_poll_ms = Some(now_ms);
+        if self.config.palette == PaletteKind::Theme {
+            self.palette.apply_cliamp_theme(theme);
+        }
+    }
+
     fn step_dt(&mut self, now_ms: u64) -> f32 {
         let dt = match self.last_ms {
             None => 1.0 / 60.0,
@@ -414,7 +435,6 @@ impl Engine {
 
     fn encode_sgr(&self, rows: usize, cols: usize) -> Vec<u8> {
         let mut out = Vec::with_capacity(rows * (cols * 4 + 16));
-        let palette = self.config.palette;
 
         for y in 0..rows {
             if y > 0 {
@@ -432,7 +452,7 @@ impl Engine {
                     out.push(b' ');
                 } else {
                     if cell.color != active_color {
-                        out.extend_from_slice(sgr(palette, cell.color).as_bytes());
+                        out.extend_from_slice(self.palette.sgr(cell.color).as_bytes());
                         active_color = cell.color;
                     }
                     let mut buf = [0u8; 4];

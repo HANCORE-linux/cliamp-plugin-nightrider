@@ -20,7 +20,11 @@ fn handle(method: &str, _params: &Value) -> Reply {
             let cfg = call("config", Value::Null)
                 .map(|v| Config::from_value(&v))
                 .unwrap_or_default();
-            ACTIVE.set(Some(Engine::new(cfg)));
+            let mut engine = Engine::new(cfg);
+            if let Ok(theme) = call("theme.get", Value::Null) {
+                engine.update_theme(&theme, 0);
+            }
+            ACTIVE.set(Some(engine));
             Ok(Value::Null)
         }
         "vis.destroy" => {
@@ -40,8 +44,15 @@ fn draw(frame: &Frame) -> Vec<u8> {
         .unwrap_or_else(|| frame.number.saturating_mul(16));
 
     ACTIVE.with_borrow_mut(|slot| {
-        slot.get_or_insert_with(|| Engine::new(Config::default()))
-            .render(frame, now_ms)
+        let engine = slot.get_or_insert_with(|| Engine::new(Config::default()));
+        if engine.wants_theme_poll(now_ms) {
+            if let Ok(theme) = call("theme.get", Value::Null) {
+                engine.update_theme(&theme, now_ms);
+            } else {
+                engine.update_theme(&Value::Null, now_ms);
+            }
+        }
+        engine.render(frame, now_ms)
     })
 }
 

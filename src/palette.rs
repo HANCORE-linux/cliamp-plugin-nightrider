@@ -1,4 +1,5 @@
 use crate::config::PaletteKind;
+use cliamp_plugin::Value;
 
 /// 7 foreground SGR stops per palette (index 1..=7; 0 = unstyled).
 /// Stops 1..=6 form the cool-to-hot gradient; stop 7 is the hot beat/core spark.
@@ -25,10 +26,12 @@ const EMBER: [&str; 7] = [
     "\x1b[38;5;223m", // warm glow highlight
 ];
 
-const THEME: [&str; 7] = [
+/// Standard 16-color ANSI palette — automatically follows the terminal / OS theme
+/// (e.g. Omarchy desktop themes) when cliamp is on "Default - Terminal colors".
+const TERMINAL_ANSI: [&str; 7] = [
     "\x1b[90m", // muted / bright black
     "\x1b[37m", // white
-    "\x1b[32m", // green (adapts to terminal theme)
+    "\x1b[32m", // green
     "\x1b[33m", // yellow / amber
     "\x1b[31m", // red
     "\x1b[91m", // bright red
@@ -45,18 +48,92 @@ const CYBER: [&str; 7] = [
     "\x1b[38;5;231m", // ice white spark
 ];
 
-pub fn sgr(kind: PaletteKind, color_id: u8) -> &'static str {
-    if color_id == 0 {
-        return RESET;
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ResolvedPalette {
+    stops: [String; 7],
+    fingerprint: String,
+}
+
+impl ResolvedPalette {
+    pub fn from_kind(kind: PaletteKind) -> Self {
+        let src = match kind {
+            PaletteKind::Theme => &TERMINAL_ANSI,
+            PaletteKind::Kitt => &KITT,
+            PaletteKind::Ember => &EMBER,
+            PaletteKind::Cyber => &CYBER,
+        };
+        Self {
+            stops: src.map(str::to_string),
+            fingerprint: String::new(),
+        }
     }
-    let table = match kind {
-        PaletteKind::Kitt => &KITT,
-        PaletteKind::Ember => &EMBER,
-        PaletteKind::Theme => &THEME,
-        PaletteKind::Cyber => &CYBER,
-    };
-    let idx = (color_id as usize).saturating_sub(1).min(table.len() - 1);
-    table[idx]
+
+    /// Updates the palette live from cliamp's `theme.get` JSON response.
+    /// - If the active cliamp theme supplies hex colors (e.g. Tokyo Night, Catppuccin,
+    ///   Gruvbox, Matte Black, Osaka Jade), builds a 7-stop TrueColor SGR gradient from them.
+    /// - If cliamp is on "Default - Terminal colors" (empty hex values), uses the
+    ///   16-color ANSI palette so terminal / Omarchy desktop themes apply live.
+    pub fn apply_cliamp_theme(&mut self, v: &Value) {
+        let name = pick_str(v, "Name", "name");
+        let bg = pick_str(v, "BG", "bg");
+        let fg = pick_str(v, "FG", "fg");
+        let bright_fg = pick_str(v, "BrightFG", "bright_fg");
+        let accent = pick_str(v, "Accent", "accent");
+        let green = pick_str(v, "Green", "green");
+        let yellow = pick_str(v, "Yellow", "yellow");
+        let red = pick_str(v, "Red", "red");
+
+        let fp = format!("{name}|{bg}|{fg}|{bright_fg}|{accent}|{green}|{yellow}|{red}");
+        if fp == self.fingerprint {
+            return;
+        }
+        self.fingerprint = fp;
+
+        let parsed_fg = parse_hex(fg);
+        let parsed_accent = parse_hex(accent);
+        let parsed_red = parse_hex(red);
+        let parsed_yellow = parse_hex(yellow);
+        let parsed_green = parse_hex(green);
+        let parsed_bright = parse_hex(bright_fg);
+        let parsed_bg = parse_hex(bg);
+
+        // Default terminal theme has empty hex strings -> use 16-color ANSI.
+        if parsed_fg.is_none()
+            && parsed_accent.is_none()
+            && parsed_red.is_none()
+            && parsed_yellow.is_none()
+        {
+            self.stops = TERMINAL_ANSI.map(str::to_string);
+            return;
+        }
+
+        let c_fg = parsed_fg.or(parsed_bright).unwrap_or((180, 180, 180));
+        let c_bg = parsed_bg.unwrap_or((18, 18, 18));
+        let c_dim = mix_rgb(c_fg, c_bg, 0.45);
+        let c_accent = parsed_accent.or(parsed_green).unwrap_or(c_fg);
+        let c_yellow = parsed_yellow.or(parsed_accent).unwrap_or(c_fg);
+        let c_red = parsed_red.or(parsed_accent).unwrap_or(c_yellow);
+        let c_hot_mid = mix_rgb(c_yellow, c_red, 0.55);
+        let c_spark = parsed_bright.unwrap_or_else(|| mix_rgb(c_red, (255, 255, 255), 0.35));
+
+        self.stops = [
+            rgb_sgr(c_dim),
+            rgb_sgr(c_fg),
+            rgb_sgr(c_accent),
+            rgb_sgr(c_yellow),
+            rgb_sgr(c_hot_mid),
+            rgb_sgr(c_red),
+            rgb_sgr(c_spark),
+        ];
+    }
+
+    pub fn sgr(&self, color_id: u8) -> &str {
+        if color_id == 0 {
+            return RESET;
+        }
+        let idx = (color_id as usize).saturating_sub(1).min(self.stops.len() - 1);
+        &self.stops[idx]
+    }
 }
 
 /// Maps normalized heat (0.0 = dimmest outer edge, 1.0 = hottest core) plus
@@ -66,4 +143,36 @@ pub fn heat_to_color(heat: f32, spark: f32) -> u8 {
     let base = 1.0 + h * 5.0; // 1.0..=6.0
     let boosted = (base + spark.clamp(0.0, 1.0) * 1.15).round();
     (boosted as i32).clamp(1, 7) as u8
+}
+
+fn pick_str<'a>(v: &'a Value, upper: &str, lower: &str) -> &'a str {
+    v[upper]
+        .as_str()
+        .or_else(|| v[lower].as_str())
+        .unwrap_or("")
+}
+
+fn parse_hex(s: &str) -> Option<(u8, u8, u8)> {
+    let hex = s.trim().strip_prefix('#')?;
+    if hex.len() != 6 {
+        return None;
+    }
+    let r = u8::from_str_radix(&hex[0..2], 16).ok()?;
+    let g = u8::from_str_radix(&hex[2..4], 16).ok()?;
+    let b = u8::from_str_radix(&hex[4..6], 16).ok()?;
+    Some((r, g, b))
+}
+
+fn mix_rgb(a: (u8, u8, u8), b: (u8, u8, u8), t: f32) -> (u8, u8, u8) {
+    let t = t.clamp(0.0, 1.0);
+    let inv = 1.0 - t;
+    (
+        (a.0 as f32 * inv + b.0 as f32 * t).round().clamp(0.0, 255.0) as u8,
+        (a.1 as f32 * inv + b.1 as f32 * t).round().clamp(0.0, 255.0) as u8,
+        (a.2 as f32 * inv + b.2 as f32 * t).round().clamp(0.0, 255.0) as u8,
+    )
+}
+
+fn rgb_sgr((r, g, b): (u8, u8, u8)) -> String {
+    format!("\x1b[38;2;{r};{g};{b}m")
 }

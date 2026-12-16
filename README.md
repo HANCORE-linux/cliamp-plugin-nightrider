@@ -21,7 +21,7 @@ cliamp plugins remove nightrider
 
 ## Permissions
 
-**None.** Nightrider uses only implicit plugin config (`config`) and the wall clock (`time`) for FPS-independent animation.
+**None.** Nightrider uses only implicit plugin config (`config`), active theme colors (`theme.get`), and the wall clock (`time`) for FPS-independent animation.
 
 ## Settings
 
@@ -35,7 +35,7 @@ Or add a `[plugins.nightrider]` section to `~/.config/cliamp/config.toml`:
 
 | Setting | Choices | Default | Description |
 | :--- | :--- | :--- | :--- |
-| **`palette`** | `kitt`, `ember`, `theme`, `cyber` | `kitt` | Color gradient (`kitt`: crimson LEDs, `ember`: charcoal-amber-red, `theme`: 16-color terminal theme, `cyber`: electric cyan). |
+| **`palette`** | `theme`, `kitt`, `ember`, `cyber` | `theme` | Color gradient (`theme`: follows active cliamp & terminal themes live, `kitt`: crimson LEDs, `ember`: charcoal-amber-red, `cyber`: electric cyan). |
 | **`style`** | `needle`, `bars` | `needle` | `needle`: signature segmented `█`/`·` ribs. `bars`: solid K.I.T.T. voice-box bars with half-block tips. |
 | **`reactivity`** | `balanced`, `punchy`, `broad` | `balanced` | How aggressively the horizontal width opens with audio energy. |
 | **`idle`** | `on`, `off` | `on` | Run the phosphor Knight Rider scanner sweep when audio is quiet. |

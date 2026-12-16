@@ -2,9 +2,9 @@ use cliamp_plugin::Value;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PaletteKind {
+    Theme,
     Kitt,
     Ember,
-    Theme,
     Cyber,
 }
 
@@ -45,7 +45,7 @@ pub struct Config {
 impl Default for Config {
     fn default() -> Self {
         Self {
-            palette: PaletteKind::Kitt,
+            palette: PaletteKind::Theme,
             style: BarStyle::Needle,
             reactivity: Reactivity::Balanced,
             idle: true,
@@ -61,10 +61,10 @@ impl Config {
 
         if let Some(p) = v["palette"].as_str() {
             cfg.palette = match p {
+                "kitt" => PaletteKind::Kitt,
                 "ember" => PaletteKind::Ember,
-                "theme" => PaletteKind::Theme,
                 "cyber" => PaletteKind::Cyber,
-                _ => PaletteKind::Kitt,
+                _ => PaletteKind::Theme,
             };
         }
 
