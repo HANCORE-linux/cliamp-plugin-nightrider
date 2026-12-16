@@ -1,0 +1,18 @@
+{
+  "abi": 1,
+  "id": "nightrider",
+  "name": "Nightrider",
+  "version": "1.0.0",
+  "description": "K.I.T.T.-inspired center-expanding 64-band spectrum visualizer with phosphor idle scanner.",
+  "visualizer": true,
+  "bands": 64,
+  "commands": ["test"],
+  "fields": [
+    {"key": "palette", "label": "Color palette"},
+    {"key": "style", "label": "Bar style"},
+    {"key": "reactivity", "label": "Width reactivity"},
+    {"key": "idle", "label": "Idle scanner"},
+    {"key": "speed", "label": "Idle sweep speed"},
+    {"key": "peaks", "label": "Peak hold dots"}
+  ]
+}
