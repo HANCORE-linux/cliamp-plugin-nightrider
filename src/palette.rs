@@ -32,10 +32,10 @@ const EMBER: [&str; 7] = [
 const TERMINAL_ANSI: [&str; 7] = [
     "\x1b[90m", // ANSI 8  - cliamp ColorDim
     "\x1b[32m", // ANSI 2  - cliamp SpectrumLow
-    "\x1b[32m", // ANSI 2  - cliamp SpectrumLow
     "\x1b[93m", // ANSI 11 - cliamp SpectrumMid / Accent
     "\x1b[93m", // ANSI 11 - cliamp SpectrumMid / Accent
-    "\x1b[91m", // ANSI 9  - cliamp SpectrumHigh
+    "\x1b[91m", // ANSI 9  - cliamp SpectrumHigh (hot accent)
+    "\x1b[91m", // ANSI 9  - cliamp SpectrumHigh (hot core)
     "\x1b[39m", // Default - cliamp ColorText
 ];
 

@@ -16,11 +16,9 @@ const EXP_DECAY_RATE: f32 = 4.2;
 const PEAK_HOLD_SECS: f32 = 0.14;
 const PEAK_FALL_RATE: f32 = 1.45;
 
-const IDLE_PHOSPHOR_ATTACK: f32 = 9.0;
-const IDLE_PHOSPHOR_DECAY: f32 = 2.2;
+const IDLE_PHOSPHOR_DECAY: f32 = 2.8;
 const IDLE_BASE_HEIGHT: f32 = 0.22;
-const IDLE_BUMP_HEIGHT: f32 = 0.36;
-const LOW_FPS_DT_THRESH: f32 = 0.115;
+const IDLE_BUMP_HEIGHT: f32 = 0.48;
 
 #[derive(Clone, Copy)]
 struct Cell {
@@ -39,7 +37,6 @@ pub struct Engine {
     palette: ResolvedPalette,
     last_theme_poll_ms: Option<u64>,
     last_ms: Option<u64>,
-    avg_dt: f32,
     silent_secs: f32,
     idle_mix: f32,
     sweep_phase: f32,
@@ -63,7 +60,6 @@ impl Engine {
             palette: ResolvedPalette::from_kind(config.palette),
             last_theme_poll_ms: None,
             last_ms: None,
-            avg_dt: 0.05,
             silent_secs: 0.0,
             idle_mix: 0.0,
             sweep_phase: 0.0,
@@ -263,15 +259,13 @@ impl Engine {
     }
 
     fn step_dt(&mut self, now_ms: u64) -> f32 {
-        let raw_dt = match self.last_ms {
+        let dt = match self.last_ms {
             None => 0.05,
             Some(prev) if now_ms >= prev => (now_ms - prev) as f32 / 1000.0,
             Some(_) => 0.05,
         };
         self.last_ms = Some(now_ms);
-        let tracked = raw_dt.clamp(0.008, 0.50);
-        self.avg_dt = self.avg_dt * 0.72 + tracked * 0.28;
-        raw_dt.clamp(0.0, 0.25)
+        dt.clamp(0.0, 0.25)
     }
 
     fn ensure_buffers(&mut self, rows: usize, cols: usize) {
@@ -303,20 +297,7 @@ impl Engine {
             return;
         }
 
-        // When cliamp throttles ticks to low-FPS pause/idle mode (~5 FPS -> 0.7 FPS),
-        // settle gracefully into a centered K.I.T.T. standby glow instead of teleporting.
-        if self.avg_dt > LOW_FPS_DT_THRESH {
-            let mid_x = (cols as f32 - 1.0) * 0.5;
-            let reach = (cols as f32 * 0.28).max(5.0);
-            for x in 0..cols {
-                let d = ((x as f32 - mid_x).abs() / reach).clamp(0.0, 1.0);
-                let target = (1.0 - d) * (1.0 - d) * 0.75;
-                self.idle_glow[x] = approach(self.idle_glow[x], target, dt, 4.0);
-            }
-            return;
-        }
-
-        let sweep_secs = self.config.sweep_secs.max(0.8);
+        let sweep_secs = self.config.sweep_secs.max(0.6);
         self.sweep_phase = (self.sweep_phase + dt / sweep_secs) % 2.0;
 
         let moving_right = self.sweep_phase < 1.0;
@@ -325,14 +306,15 @@ impl Engine {
         } else {
             2.0 - self.sweep_phase
         };
-        // Gentle turnaround easing (28% cosine, 72% linear) avoids the 1.57x mid-screen
-        // velocity spike so the beam advances cleanly at ~1 bar per tick at 17-20 FPS.
-        let smooth_tri = 0.28 * (0.5 - 0.5 * (tri * PI).cos()) + 0.72 * tri;
+        // Gentle turnaround easing (25% cosine, 75% linear) keeps mid-screen motion calm
+        // and smooth at cliamp's ~20 FPS cadence.
+        let smooth_tri = 0.25 * (0.5 - 0.5 * (tri * PI).cos()) + 0.75 * tri;
         let sweep_x = smooth_tri * (cols.saturating_sub(1)) as f32;
 
         let dir = if moving_right { 1.0 } else { -1.0 };
-        let lead_width = (cols as f32 * 0.20).max(4.0);
-        let trail_width = (cols as f32 * 0.48).max(8.0);
+        let lead_width = (cols as f32 * 0.16).max(3.5);
+        let trail_width = (cols as f32 * 0.42).max(7.0);
+        let phosphor_decay = (-dt * IDLE_PHOSPHOR_DECAY).exp();
 
         for x in 0..cols {
             let signed = (x as f32 - sweep_x) * dir;
@@ -341,16 +323,12 @@ impl Engine {
             } else {
                 (-signed) / trail_width
             };
-            // Smoothstep bell falloff so neighboring columns swell gradually without popping.
+            // Smoothstep bell reaches full 1.0 brightness at the scanner eye while
+            // trailing a soft phosphor comet behind it.
             let t = (1.0 - dist_norm).clamp(0.0, 1.0);
             let beam = t * t * (3.0 - 2.0 * t);
-
-            let rate = if beam > self.idle_glow[x] {
-                IDLE_PHOSPHOR_ATTACK
-            } else {
-                IDLE_PHOSPHOR_DECAY
-            };
-            self.idle_glow[x] = approach(self.idle_glow[x], beam, dt, rate);
+            let decayed = self.idle_glow[x] * phosphor_decay;
+            self.idle_glow[x] = beam.max(decayed);
         }
     }
 
