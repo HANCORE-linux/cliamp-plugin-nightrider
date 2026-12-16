@@ -1,0 +1,36 @@
+{
+  "intro": "Configure the Nightrider K.I.T.T. spectrum visualizer and its idle scanner.",
+  "fields": {
+    "palette": {
+      "default": "kitt",
+      "choices": ["kitt", "ember", "theme", "cyber"],
+      "help": "kitt: authentic crimson LEDs. ember: warm charcoal-amber-red. theme: 16-color terminal theme. cyber: cool electric cyan."
+    },
+    "style": {
+      "default": "needle",
+      "choices": ["needle", "bars"],
+      "help": "needle: signature segmented block and dot ribs. bars: solid K.I.T.T. voice-box bars with half-block tips."
+    },
+    "reactivity": {
+      "default": "balanced",
+      "choices": ["balanced", "punchy", "broad"],
+      "help": "How aggressively the spectrum width opens with volume. punchy reacts to any single band; broad favors full mixes."
+    },
+    "idle": {
+      "default": "on",
+      "choices": ["on", "off"],
+      "help": "Run the glowing Knight Rider sweep across the bar when audio is quiet."
+    },
+    "speed": {
+      "default": "normal",
+      "choices": ["slow", "normal", "fast"],
+      "help": "Pace of the idle scanner sweep (time-paced and FPS-independent)."
+    },
+    "peaks": {
+      "default": "on",
+      "choices": ["on", "off"],
+      "help": "Show subtle trailing peak-hold dots above and below active bars."
+    }
+  },
+  "next": "Select Nightrider in Appearance & Theme or press v in the player. Press V for full screen."
+}
