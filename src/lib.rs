@@ -65,11 +65,16 @@ fn run_self_test() -> Reply {
         bands: vec![0.0; 64],
     };
 
-    // 1. Verify silence settles into idle scanner after delay.
+    // 1. Verify silence settles into idle scanner after delay at normal ~20 FPS ticks.
     let early_quiet = engine.render(&silent, 0);
-    let _ = engine.render(&silent, 700);
-    let idle_a = engine.render(&silent, 1200);
-    let idle_b = engine.render(&silent, 1400);
+    for step in 1..=20 {
+        let _ = engine.render(&silent, step * 50);
+    }
+    let idle_a = engine.render(&silent, 1050);
+    for step in 22..=28 {
+        let _ = engine.render(&silent, step * 50);
+    }
+    let idle_b = engine.render(&silent, 1450);
     if idle_a.is_empty() || idle_a == idle_b {
         return Err("Nightrider idle scanner did not animate".into());
     }
@@ -84,7 +89,7 @@ fn run_self_test() -> Reply {
     for (i, b) in loud.bands.iter_mut().enumerate() {
         *b = if i < 24 { 0.92 } else { 0.45 };
     }
-    let active = engine.render(&loud, 1450);
+    let active = engine.render(&loud, 1500);
     if active == early_quiet || active == idle_b {
         return Err("Nightrider did not respond to audio".into());
     }
@@ -96,7 +101,7 @@ fn run_self_test() -> Reply {
         number: 11,
         bands: vec![0.5; 64],
     };
-    let small = engine.render(&tiny, 1470);
+    let small = engine.render(&tiny, 1550);
     if small.is_empty() {
         return Err("Nightrider returned empty output for small window".into());
     }

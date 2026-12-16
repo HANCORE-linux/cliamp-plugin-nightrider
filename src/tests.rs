@@ -32,13 +32,19 @@ fn idle_scanner_activates_and_sweeps_over_time() {
     let mut engine = Engine::new(Config::default());
     let silent = make_frame(9, 60, 0.0);
 
-    // Step across the idle threshold (~650ms) and fade-in.
-    for step in 0..20 {
-        let _ = engine.render(&silent, step * 60);
+    // Step across the idle threshold (~650ms) and fade-in at ~20 FPS.
+    for step in 0..22 {
+        let _ = engine.render(&silent, step * 50);
     }
-    let a = engine.render(&silent, 1300);
+    let a = engine.render(&silent, 1150);
+    for step in 24..=30 {
+        let _ = engine.render(&silent, step * 50);
+    }
     let b = engine.render(&silent, 1550);
-    let c = engine.render(&silent, 1800);
+    for step in 32..=38 {
+        let _ = engine.render(&silent, step * 50);
+    }
+    let c = engine.render(&silent, 1950);
 
     let text_a = String::from_utf8(a.clone()).unwrap();
     assert!(text_a.contains('█'), "idle sweep should draw visible bars");

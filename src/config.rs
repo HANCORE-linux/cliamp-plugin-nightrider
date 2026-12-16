@@ -49,7 +49,7 @@ impl Default for Config {
             style: BarStyle::Needle,
             reactivity: Reactivity::Balanced,
             idle: true,
-            sweep_secs: 2.20,
+            sweep_secs: 3.60,
             peaks: true,
         }
     }
@@ -89,9 +89,9 @@ impl Config {
 
         if let Some(sp) = v["speed"].as_str() {
             cfg.sweep_secs = match sp {
-                "slow" => 3.20,
-                "fast" => 1.35,
-                _ => 2.20,
+                "slow" => 5.00,
+                "fast" => 2.20,
+                _ => 3.60,
             };
         }
 
