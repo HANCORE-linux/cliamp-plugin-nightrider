@@ -16,9 +16,10 @@ const EXP_DECAY_RATE: f32 = 4.2;
 const PEAK_HOLD_SECS: f32 = 0.14;
 const PEAK_FALL_RATE: f32 = 1.45;
 
-const IDLE_PHOSPHOR_DECAY: f32 = 4.8;
-const IDLE_BASE_HEIGHT: f32 = 0.18;
-const IDLE_BUMP_HEIGHT: f32 = 0.64;
+const IDLE_PHOSPHOR_ATTACK: f32 = 14.0;
+const IDLE_PHOSPHOR_DECAY: f32 = 2.6;
+const IDLE_BASE_HEIGHT: f32 = 0.20;
+const IDLE_BUMP_HEIGHT: f32 = 0.44;
 
 #[derive(Clone, Copy)]
 struct Cell {
@@ -297,7 +298,7 @@ impl Engine {
             return;
         }
 
-        let sweep_secs = self.config.sweep_secs.max(0.2);
+        let sweep_secs = self.config.sweep_secs.max(0.4);
         self.sweep_phase = (self.sweep_phase + dt / sweep_secs) % 2.0;
 
         let moving_right = self.sweep_phase < 1.0;
@@ -306,14 +307,14 @@ impl Engine {
         } else {
             2.0 - self.sweep_phase
         };
-        // Subtle cosine easing at the turnarounds so the scanner glides like K.I.T.T.'s nose bar.
-        let smooth_tri = 0.18 * (0.5 - 0.5 * (tri * PI).cos()) + 0.82 * tri;
+        // Smooth sinusoidal S-curve so the scanner glides calmly across the bar and
+        // eases softly into each turnaround like K.I.T.T.'s nose scanner.
+        let smooth_tri = 0.78 * (0.5 - 0.5 * (tri * PI).cos()) + 0.22 * tri;
         let sweep_x = smooth_tri * (cols.saturating_sub(1)) as f32;
 
         let dir = if moving_right { 1.0 } else { -1.0 };
-        let lead_width = (cols as f32 * 0.085).max(2.0);
-        let trail_width = (cols as f32 * 0.34).max(4.0);
-        let phosphor_decay = (-dt * IDLE_PHOSPHOR_DECAY).exp();
+        let lead_width = (cols as f32 * 0.16).max(3.0);
+        let trail_width = (cols as f32 * 0.42).max(6.0);
 
         for x in 0..cols {
             let signed = (x as f32 - sweep_x) * dir;
@@ -322,9 +323,16 @@ impl Engine {
             } else {
                 (-signed) / trail_width
             };
-            let beam = (1.0 - dist_norm).clamp(0.0, 1.0).powf(1.55);
-            let decayed = self.idle_glow[x] * phosphor_decay;
-            self.idle_glow[x] = beam.max(decayed);
+            // Smoothstep bell falloff so neighboring columns swell gradually without popping.
+            let t = (1.0 - dist_norm).clamp(0.0, 1.0);
+            let beam = t * t * (3.0 - 2.0 * t);
+
+            let rate = if beam > self.idle_glow[x] {
+                IDLE_PHOSPHOR_ATTACK
+            } else {
+                IDLE_PHOSPHOR_DECAY
+            };
+            self.idle_glow[x] = approach(self.idle_glow[x], beam, dt, rate);
         }
     }
 

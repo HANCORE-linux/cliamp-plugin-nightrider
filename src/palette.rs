@@ -26,16 +26,17 @@ const EMBER: [&str; 7] = [
     "\x1b[38;5;223m", // warm glow highlight
 ];
 
-/// Standard 16-color ANSI palette — automatically follows the terminal / OS theme
-/// (e.g. Omarchy desktop themes) when cliamp is on "Default - Terminal colors".
+/// Standard 16-color ANSI palette matching cliamp's built-in `PaletteFor(theme.Default())`:
+/// ANSI 8 (Dim), ANSI 2 (SpectrumLow), ANSI 11 (SpectrumMid/Accent), ANSI 9 (SpectrumHigh),
+/// and default foreground (ColorText). Automatically follows terminal / Omarchy themes live.
 const TERMINAL_ANSI: [&str; 7] = [
-    "\x1b[90m", // muted / bright black
-    "\x1b[37m", // white
-    "\x1b[32m", // green
-    "\x1b[33m", // yellow / amber
-    "\x1b[31m", // red
-    "\x1b[91m", // bright red
-    "\x1b[97m", // bright white
+    "\x1b[90m", // ANSI 8  - cliamp ColorDim
+    "\x1b[32m", // ANSI 2  - cliamp SpectrumLow
+    "\x1b[32m", // ANSI 2  - cliamp SpectrumLow
+    "\x1b[93m", // ANSI 11 - cliamp SpectrumMid / Accent
+    "\x1b[93m", // ANSI 11 - cliamp SpectrumMid / Accent
+    "\x1b[91m", // ANSI 9  - cliamp SpectrumHigh
+    "\x1b[39m", // Default - cliamp ColorText
 ];
 
 const CYBER: [&str; 7] = [
